@@ -7,9 +7,8 @@ No KYC. Pure Bitcoin.
 
 import requests
 import time
-import hashlib
 from mnemonic import Mnemonic
-from bitcoinlib.wallets import Wallet
+from bip32utils import BIP32Key
 
 def generate_seed():
     mnemo = Mnemonic("english")
@@ -17,18 +16,14 @@ def generate_seed():
 
 def seed_to_address(seed):
     try:
-        wallet = Wallet.create('temp_wallet', keys=seed, network='bitcoin', witness_type='legacy')
-        return wallet.address
-    except:
-        try:
-            from bitcoinlib.keys import Key
-            from mnemonic import Mnemonic
-            mnemo = Mnemonic("english")
-            seed_bytes = mnemo.to_seed(seed)
-            key = Key(seed=seed_bytes.hex())
-            return key.address()
-        except:
-            return None
+        mnemo = Mnemonic("english")
+        seed_bytes = mnemo.to_seed(seed)
+        master_key = BIP32Key.fromEntropy(seed_bytes)
+        # Получаем адрес (первый дочерний ключ)
+        child_key = master_key.ChildKey(0).ChildKey(0)
+        return child_key.Address()
+    except Exception as e:
+        return None
 
 def get_balance(address):
     try:
@@ -63,25 +58,11 @@ class BTCWallet:
         print("\n✅ WALLET CREATED!")
         print(f"\n🔑 SEED: {self.seed}")
         print(f"\n🟡 BTC Address: {self.address}")
-        if self.address is None:
-            print("\n[!] Address generation failed. Retrying with bitcoinlib fallback...")
-            try:
-                wallet = Wallet.create('temp_wallet2', keys=self.seed, network='bitcoin', witness_type='legacy')
-                self.address = wallet.address
-                print(f"🟡 BTC Address: {self.address}")
-            except:
-                print("[!] Still failed. Check bitcoinlib installation.")
         return True
 
     def import_wallet(self, seed):
         self.seed = seed
         self.address = seed_to_address(seed)
-        if self.address is None:
-            try:
-                wallet = Wallet.create('temp_wallet2', keys=seed, network='bitcoin', witness_type='legacy')
-                self.address = wallet.address
-            except:
-                pass
         print(f"\n✅ IMPORTED!\n🟡 Address: {self.address}")
 
     def show_balance(self):
